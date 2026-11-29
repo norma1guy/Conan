@@ -225,3 +225,5 @@ __marimo__/
 /GNN.ipynb
 /best_model.pt
 .vscode
+/new-york-latest.osm.pbf
+/mkdocs.yaml
