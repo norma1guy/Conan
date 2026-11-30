@@ -202,7 +202,7 @@ class DB:
         self.cur.execute(query.format(self.vertex_table,self.edge_table))
 
     def drop_tables(self)->None:
-        self.cur.execute("DROP TABLE {0},{1}".format(self.vertex_table,self.edge_table))
+        self.cur.execute("DROP TABLE IF EXISTS {0},{1};".format(self.vertex_table,self.edge_table))
 
 def to_graph(file: str,db: str,user: str,vertex_table: str,edge_table: str,drop: bool=False)->None:
 
@@ -214,7 +214,7 @@ def to_graph(file: str,db: str,user: str,vertex_table: str,edge_table: str,drop:
     if drop :
         db.drop_tables()
     db.create_tables()
-    
+
     node_way_counts = defaultdict(int)
     endpoints = set()
     counter = VertexCounter(node_way_counts,endpoints)
