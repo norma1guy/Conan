@@ -153,11 +153,68 @@ class RoadHandler(osmium.SimpleHandler):
 
             previous = (lon, lat)
 
-def main(file,db,user):
+class DB:
+    def __init__(self,cursor : psycopg.Cursor, edge_table: str,vertex_table: str):
+        self.cur = cursor
+        self.edge_table = edge_table
+        self.vertex_table = vertex_table
+
+
+    def _exists(self):
+
+        query = '''
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM information_schema.tables
+                    WHERE table_schema = 'public'
+                        AND table_name IN ({0},{1})
+                );
+                '''
+
+        self.cur.execute(query.format(self.edge_table,self.vertex_table))
+
+
+    def create_tables(self):
+
+        if self._exists():
+            raise Exception("Tables with the given name already exist. Please drop by passing -del as a parameter or choose a different name")
+        
+        query = '''
+                CREATE TABLE {0} (
+                    id BIGINT PRIMARY KEY,
+                    geom geometry(Point, 4326)
+                );
+
+                CREATE TABLE {1} (
+                    id BIGSERIAL PRIMARY KEY,
+                    osm_id BIGINT NOT NULL,
+                    source BIGINT NOT NULL,
+                    target BIGINT NOT NULL,
+                    geom geometry(LineString, 4326)
+                );
+
+                CREATE INDEX {1}_source_idx ON {1}(source);
+                CREATE INDEX {1}_target_idx ON {1}(target);
+
+                CREATE INDEX {1}_geom_idx
+                ON {1} USING GIST(geom);
+                '''
+        self.cur.execute(query.format(self.vertex_table,self.edge_table))
+
+    def drop_tables(self)->None:
+        self.cur.execute("DROP TABLE {0},{1}".format(self.vertex_table,self.edge_table))
+
+def to_graph(file: str,db: str,user: str,vertex_table: str,edge_table: str,drop: bool=False)->None:
 
     OSM_FILE = file
     conn = psycopg.connect(dbname=db,user=user)
     cur = conn.cursor()
+
+    db = DB(vertex_table,edge_table)
+    if drop :
+        db.drop_tables()
+    db.create_tables()
+    
     node_way_counts = defaultdict(int)
     endpoints = set()
     counter = VertexCounter(node_way_counts,endpoints)
@@ -180,10 +237,7 @@ def main(file,db,user):
     conn.commit()
     cur.close()
     conn.close()
-    print("Graph construction complete")
-    
-    
-    
+    print("Graph construction complete")    
 
 
 if __name__ == '__main__':
@@ -192,7 +246,10 @@ if __name__ == '__main__':
     parser.add_argument("--file","-f", required=True,help="File path of osm file to work on")
     parser.add_argument("--database","-d", required=True,help="Name of database in postgres where tables are present")
     parser.add_argument("--user","-u", required=True,help="User to connect to postgres with")
+    parser.add_argument("--vertex_table","-v", required=True,help="Name for table storing vertices")
+    parser.add_argument("--edge_table","-e", required=True,help="Name for table storing edges")
+    parser.add_argument("--drop_tables","-del", required=False,help="Drop the vertex and edge table before converting to graph")
     args = parser.parse_args()
-    main(args.file,args.database,args.user)
+    to_graph(**vars(parser.parse_args()))
 
     
