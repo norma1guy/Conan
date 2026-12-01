@@ -227,3 +227,4 @@ __marimo__/
 .vscode
 /new-york-latest.osm.pbf
 /mkdocs.yaml
+/ground_truth.py
