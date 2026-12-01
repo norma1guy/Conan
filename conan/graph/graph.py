@@ -17,9 +17,9 @@ ROADS = {
 
 class VertexCounter(osmium.SimpleHandler):
 
-    def __init__(self,node_way_counts,endpoints):
-        self.node_way_counts = node_way_counts
-        self.endpoints = endpoints
+    def __init__(self):
+        self.node_way_counts = defaultdict(int)
+        self.endpoints = set()
 
     def way(self, w):
 
@@ -143,24 +143,18 @@ def to_graph(file: str,db: str,user: str,vertex_table: str,edge_table: str,drop:
         db.drop_tables()
     db.create_tables()
 
-    node_way_counts = defaultdict(int)
-    endpoints = set()
-    counter = VertexCounter(node_way_counts,endpoints)
-
-    print("Pass 1: Counting road node references...")
+    counter = VertexCounter()
     counter.apply_file(OSM_FILE)
-    graph_vertices = endpoints | {
-        ref for ref, count in node_way_counts.items()
+    graph_vertices = counter.endpoints | {
+        ref for ref, count in counter.node_way_counts.items()
         if count >= 2
     }
 
-    print("Total referenced nodes:", len(node_way_counts))
+    print("Total referenced nodes:", len(counter.node_way_counts))
     print("Graph vertices:", len(graph_vertices))
-    print("Intermediate nodes:", len(node_way_counts) - len(graph_vertices))
+    print("Intermediate nodes:", len(counter.node_way_counts) - len(graph_vertices))
+    
     handler = RoadHandler(graph_vertices,cur)
-
-    print("Pass 2: Building simplified graph...")
-
     handler.apply_file(OSM_FILE, locations=True)
     conn.commit()
     cur.close()
